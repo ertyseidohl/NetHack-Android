@@ -1206,7 +1206,7 @@ void and_add_menu(winid wid, int glyph, const ANY_P *ident, CHAR_P accelerator, 
 		attr = 1<<attr;
 
 	jbyteArray jstr = create_bytearray(str);
-	JNICallV(jAddMenu, wid, tile, (long)ident->a_int, (int)accelerator, (int)groupacc, attr, jstr, (int)preselected, color);
+	JNICallV(jAddMenu, wid, tile, ident ? (long)ident->a_ulong : 0L, (int)accelerator, (int)groupacc, attr, jstr, (int)preselected, color);
 	destroy_jobject(jstr);
 }
 
@@ -1280,7 +1280,7 @@ int and_select_menu_r(winid wid, int how, MENU_ITEM_P **selected, int reentry)
 		*selected = (MENU_ITEM_P*)malloc(sizeof(MENU_ITEM_P) * n);
 		for(i = 0; i < n; i++)
 		{
-			(*selected)[i].item.a_int = (int)*p++;
+			(*selected)[i].item.a_ulong = (unsigned long)*p++;
 			(*selected)[i].count = (int)*p++;
 		}
 		(*jEnv)->ReleaseLongArrayElements(jEnv, a, q, 0);
@@ -1965,6 +1965,9 @@ int do_ext_cmd_menu(BOOLEAN_P complete)
 		if(!complete && !(flgs & AUTOCOMPLETE) && !(flgs & WIZMODECMD))
 			continue;
 
+                /* any.a_void = 0 sets all 64 bits to 0 so there isn't junk
+                 * in the top 32 bits when we set any.a_int. */
+                any.a_void = 0;
 		any.a_int = i+1;
 		and_add_menu(wid, NO_GLYPH, &any, accelerator, 0, ATR_NONE, ptr, FALSE);
 
@@ -1975,6 +1978,7 @@ int do_ext_cmd_menu(BOOLEAN_P complete)
 		else
 			accelerator++;
 	}
+        any.a_void = 0;
 	any.a_int = i+1;
 	if(!complete)
 		and_add_menu(wid, NO_GLYPH, &any, '*', 0, ATR_NONE, "(list everything)", FALSE);
