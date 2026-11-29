@@ -245,8 +245,10 @@ struct obj *otmp;
         /* olong - temporary gold */
         mread(fd, (genericptr_t) &buflen, sizeof(buflen));
         if (buflen > 0) {
+            int64_t olong64 = 0;
             newolong(otmp);
-            mread(fd, (genericptr_t) OLONG(otmp), buflen);
+            mread(fd, (genericptr_t) &olong64, buflen);
+            *OLONG(otmp) = (long) olong64;
         }
         /* omailcmd - feedback mechanism for scroll of mail */
         mread(fd, (genericptr_t) &buflen, sizeof(buflen));
@@ -550,7 +552,9 @@ unsigned int *stuckid, *steedid;
     unsigned long uid;
     boolean defer_perm_invent;
 
-    mread(fd, (genericptr_t) &uid, sizeof uid);
+    uint64_t uid64 = 0;
+    mread(fd, (genericptr_t) &uid64, sizeof uid64);
+    uid = (unsigned long) uid64;
     if (SYSOPT_CHECK_SAVE_UID
         && uid != (unsigned long) getuid()) { /* strange ... */
         /* for wizard mode, issue a reminder; for others, treat it
@@ -612,7 +616,9 @@ unsigned int *stuckid, *steedid;
     foo = time_from_yyyymmddhhmmss(timebuf);
 
     ReadTimebuf(ubirthday);
-    mread(fd, &urealtime.realtime, sizeof urealtime.realtime);
+    int64_t realtime64 = 0;
+    mread(fd, (genericptr_t) &realtime64, sizeof realtime64);
+    urealtime.realtime = (long) realtime64;
     ReadTimebuf(urealtime.start_timing); /** [not used] **/
     /* current time is the time to use for next urealtime.realtime update */
     urealtime.start_timing = getnow();
@@ -688,8 +694,11 @@ unsigned int *stuckid, *steedid;
 
     restore_dungeon(fd);
     restlevchn(fd);
-    mread(fd, (genericptr_t) &moves, sizeof moves);
-    mread(fd, (genericptr_t) &monstermoves, sizeof monstermoves);
+    int64_t moves64 = 0, monstermoves64 = 0;
+    mread(fd, (genericptr_t) &moves64, sizeof moves64);
+    mread(fd, (genericptr_t) &monstermoves64, sizeof monstermoves64);
+    moves = (long) moves64;
+    monstermoves = (long) monstermoves64;
     mread(fd, (genericptr_t) &quest_status, sizeof (struct q_score));
     mread(fd, (genericptr_t) spl_book, (MAXSPELL + 1) * sizeof (struct spell));
     restore_artifacts(fd);
@@ -862,7 +871,9 @@ register int fd;
 #endif
     restoreprocs.mread_flags = 1; /* return despite error */
     while (1) {
-        mread(fd, (genericptr_t) &ltmp, sizeof ltmp);
+        int64_t ltmp64 = 0;
+        mread(fd, (genericptr_t) &ltmp64, sizeof ltmp64);
+        ltmp = (long) ltmp64;
         if (restoreprocs.mread_flags == -1)
             break;
         getlev(fd, 0, ltmp, FALSE);
@@ -1075,7 +1086,9 @@ boolean ghostly;
     rest_levl(fd,
               (boolean) ((sfrestinfo.sfi1 & SFI1_RLECOMP) == SFI1_RLECOMP));
     mread(fd, (genericptr_t) lastseentyp, sizeof(lastseentyp));
-    mread(fd, (genericptr_t) &omoves, sizeof(omoves));
+    int64_t omoves64 = 0;
+    mread(fd, (genericptr_t) &omoves64, sizeof(omoves64));
+    omoves = (long) omoves64;
     elapsed = monstermoves - omoves;
     mread(fd, (genericptr_t) &upstair, sizeof(stairway));
     mread(fd, (genericptr_t) &dnstair, sizeof(stairway));

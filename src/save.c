@@ -262,7 +262,8 @@ dosave0()
         minit(); /* ZEROCOMP */
         getlev(ofd, hackpid, ltmp, FALSE);
         (void) nhclose(ofd);
-        bwrite(fd, (genericptr_t) &ltmp, sizeof ltmp); /* level number*/
+        int64_t ltmp64 = (int64_t) ltmp;
+        bwrite(fd, (genericptr_t) &ltmp64, sizeof ltmp64); /* level number*/
         savelev(fd, ltmp, WRITE_SAVE | FREE_SAVE);     /* actual level*/
         delete_levelfile(ltmp);
     }
@@ -283,14 +284,13 @@ STATIC_OVL void
 savegamestate(fd, mode)
 register int fd, mode;
 {
-    unsigned long uid;
     struct obj * bc_objs = (struct obj *)0;
 
 #ifdef MFLOPPY
     count_only = (mode & COUNT_SAVE);
 #endif
-    uid = (unsigned long) getuid();
-    bwrite(fd, (genericptr_t) &uid, sizeof uid);
+    uint64_t uid64 = (uint64_t) getuid();
+    bwrite(fd, (genericptr_t) &uid64, sizeof uid64);
     bwrite(fd, (genericptr_t) &context, sizeof context);
     bwrite(fd, (genericptr_t) &flags, sizeof flags);
 #ifdef SYSFLAGS
@@ -299,9 +299,10 @@ register int fd, mode;
     urealtime.finish_time = getnow();
     urealtime.realtime += (long) (urealtime.finish_time
                                   - urealtime.start_timing);
+    int64_t urealtime64 = (int64_t) urealtime.realtime;
     bwrite(fd, (genericptr_t) &u, sizeof u);
     bwrite(fd, yyyymmddhhmmss(ubirthday), 14);
-    bwrite(fd, (genericptr_t) &urealtime.realtime, sizeof urealtime.realtime);
+    bwrite(fd, (genericptr_t) &urealtime64, sizeof urealtime64);
     bwrite(fd, yyyymmddhhmmss(urealtime.start_timing), 14);  /** Why? **/
     /* this is the value to use for the next update of urealtime.realtime */
     urealtime.start_timing = urealtime.finish_time;
@@ -337,8 +338,10 @@ register int fd, mode;
     save_dungeon(fd, (boolean) !!perform_bwrite(mode),
                  (boolean) !!release_data(mode));
     savelevchn(fd, mode);
-    bwrite(fd, (genericptr_t) &moves, sizeof moves);
-    bwrite(fd, (genericptr_t) &monstermoves, sizeof monstermoves);
+    int64_t moves64 = (int64_t) moves;
+    int64_t monstermoves64 = (int64_t) monstermoves;
+    bwrite(fd, (genericptr_t) &moves64, sizeof moves64);
+    bwrite(fd, (genericptr_t) &monstermoves64, sizeof monstermoves64);
     bwrite(fd, (genericptr_t) &quest_status, sizeof quest_status);
     bwrite(fd, (genericptr_t) spl_book,
            sizeof(struct spell) * (MAXSPELL + 1));
@@ -537,9 +540,11 @@ int mode;
     if (mode == FREE_SAVE) /* see above */
         goto skip_lots;
 
+    int64_t monstermoves64 = (int64_t) monstermoves;
+
     savelevl(fd, (boolean) ((sfsaveinfo.sfi1 & SFI1_RLECOMP) == SFI1_RLECOMP));
     bwrite(fd, (genericptr_t) lastseentyp, sizeof lastseentyp);
-    bwrite(fd, (genericptr_t) &monstermoves, sizeof monstermoves);
+    bwrite(fd, (genericptr_t) &monstermoves64, sizeof monstermoves64);
     bwrite(fd, (genericptr_t) &upstair, sizeof (stairway));
     bwrite(fd, (genericptr_t) &dnstair, sizeof (stairway));
     bwrite(fd, (genericptr_t) &upladder, sizeof (stairway));
@@ -1021,10 +1026,11 @@ struct obj *otmp;
             bwrite(fd, (genericptr_t) OMID(otmp), buflen);
 
         /* TODO: post 3.6.x, get rid of this */
-        buflen = OLONG(otmp) ? (int) sizeof (long) : 0;
+        int64_t olong64 = OLONG(otmp) ? (int64_t) *OLONG(otmp) : 0;
+        buflen = OLONG(otmp) ? (int) sizeof (int64_t) : 0;
         bwrite(fd, (genericptr_t) &buflen, sizeof buflen);
         if (buflen > 0)
-            bwrite(fd, (genericptr_t) OLONG(otmp), buflen);
+            bwrite(fd, (genericptr_t) &olong64, sizeof olong64);
 
         buflen = OMAILCMD(otmp) ? (int) strlen(OMAILCMD(otmp)) + 1 : 0;
         bwrite(fd, (genericptr_t) &buflen, sizeof buflen);

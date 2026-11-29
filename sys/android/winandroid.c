@@ -1580,7 +1580,7 @@ char and_yn_function(const char *question, const char *choices, CHAR_P def)
 	{
                 const char *esc_ptr;
 		nChoices = strlen(choices);
-		esc = index(choices, '\033');
+		esc_ptr = index(choices, '\033');
 		if(esc_ptr)
 			esc = (int)(esc_ptr - choices);
 		else
