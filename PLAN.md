@@ -1,7 +1,5 @@
 NOTE: This plan was generated with Gemini 3.1 Pro (High). It may contain inaccuracies or hallucinations.
 
-Current Status: see MIGRATION.md, I'm currently trying to resolve the "Category 1" errors, which are errors around long/ulongs being written and read to/from files.
-
 # NetHack-Android: Local Build, NetHack 5.0.0 Upgrade, and Play Store Publishing Plan
 
 This document outlines the roadmap to:

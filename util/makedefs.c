@@ -1184,7 +1184,7 @@ make_version()
      * Value used for compiler (word size/field alignment/padding) check.
      */
     version.struct_sizes1 =
-        (((unsigned long) sizeof(struct context_info) << 24)
+        (((unsigned long) (sizeof(struct context_info) & 0xff) << 24)
          | ((unsigned long) sizeof(struct obj) << 17)
          | ((unsigned long) sizeof(struct monst) << 10)
          | ((unsigned long) sizeof(struct you)));
