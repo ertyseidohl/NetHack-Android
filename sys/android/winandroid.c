@@ -1578,10 +1578,11 @@ char and_yn_function(const char *question, const char *choices, CHAR_P def)
 
 	if(choices)
 	{
+                const char *esc_ptr;
 		nChoices = strlen(choices);
-		esc = (int)index(choices, '\033');
-		if(esc)
-			esc -= (int)choices;
+		esc = index(choices, '\033');
+		if(esc_ptr)
+			esc = (int)(esc_ptr - choices);
 		else
 			esc = -1;
 	}
