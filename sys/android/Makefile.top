@@ -39,9 +39,13 @@ DIRPERM  = 0755
 # therefore there should not be anything in HACKDIR that you want to keep
 # (if there is, you'll have to do the installation by hand or modify the
 # instructions)
-HACKDIR  = $(PWD)/sys/android/app/assets/$(GAME)dir
+HACKDIR  = $(CURDIR)/sys/android/app/assets/$(GAME)dir
 VARDIR  = $(HACKDIR)
 INSTDIR = $(HACKDIR)
+VER_FILE = $(NHSROOT)/sys/android/app/assets/ver
+GRADLEW = $(NHSROOT)/gradlew
+HASH_FILE = $(NHSROOT)/sys/android/.dungeon.sha256
+
 # Where nethack.sh in installed.  If this is not defined, the wrapper is not used.
 SHELLDIR = $(PREFIX)/games
 
@@ -300,3 +304,37 @@ spotless:
 	( cd util ; $(MAKE) spotless )
 	( cd dat ; $(MAKE) spotless )
 	( cd doc ; $(MAKE) spotless )
+
+SHA256_CMD := $(shell command -v sha256sum >/dev/null 2>&1 && echo "sha256sum" || echo "shasum -a 256")
+
+# Bump the dungeon assets version. Note that crossing a 10 creates a backup
+# and crossing a 100 invalidates bones and savefiles.
+.PHONY: bump-ver
+bump-ver:
+	@new_hash=$$( ( cd dat && LC_ALL=C ls -1 dungeon $(SPEC_LEVS) $(QUEST_LEVS) | sort | xargs cat) | $(SHA256_CMD) | awk '{print $$1}' ); \
+	old_hash=""; \
+	if [ -f "$(HASH_FILE)" ]; then old_hash=$$(cat "$(HASH_FILE)"); fi; \
+	if [ "$$new_hash" != "$$old_hash" ]; then \
+		ver=$$(tr -d '[:space:]' < $(VER_FILE)); \
+		new_ver=$$((ver + 1)); \
+		echo "$$new_ver" > $(VER_FILE); \
+		echo "$$new_hash" > "$(HASH_FILE)"; \
+		echo "Bumped asset version: $$ver -> $$new_ver"; \
+	else \
+		echo "Dungeon files unchanged; keeping asset version $$(tr -d '[:space:]' < "$(VER_FILE)")"; \
+	fi
+
+.PHONY: dungeon-assets
+dungeon-assets:
+	( cd util ; $(MAKE) makedefs dgn_comp lev_comp )
+	( cd dat ; $(MAKE) dungeon spec_levs quest_levs )
+	mkdir -p $(INSTDIR)
+	( cd dat ; cp dungeon $(SPEC_LEVS) $(QUEST_LEVS) $(INSTDIR) )
+
+.PHONY: android-dungeon-app
+android-dungeon-app: dungeon-assets bump-ver
+	$(GRADLEW) :app:assembleDebug
+
+.PHONY: android-app
+android-app: install bump-ver
+	$(GRADLEW) :app:assembleDebug

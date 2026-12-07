@@ -91,9 +91,14 @@ NHSROOT=..
 
 # flags for debugging:
 # CFLAGS = -g -I../include
+ifeq ($(shell uname -m),x86_64)
+  HOST_ARCH_FLAGS = -m64
+else
+  HOST_ARCH_FLAGS =
+endif
 
-CFLAGS = -DANDROID -m64 -Wno-format -fsigned-char -I../include
-LFLAGS = -m64
+CFLAGS = -DANDROID $(HOST_ARCH_FLAGS) -Wno-format -fsigned-char -I../include
+LFLAGS = $(HOST_ARCH_FLAGS)
 
 LIBS =
  

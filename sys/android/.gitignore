@@ -5,3 +5,4 @@ gen
 .gradle
 build
 local.properties
+.dungeon.sha256
