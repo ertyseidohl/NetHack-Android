@@ -34,8 +34,17 @@ fi
 
 echo "Copying Makefiles."
 
+rm -f ../../Makefile
 cp Makefile.top ../../Makefile
+
+rm -f ../../dat/Makefile
 cp Makefile.dat ../../dat/Makefile
+
+rm -f  ../../doc/Makefile
 cp Makefile.doc ../../doc/Makefile
+
+rm -f ../../src/Makefile
 cp Makefile.src ../../src/Makefile
+
+rm -f ../../util/Makefile
 cp Makefile.utl ../../util/Makefile
