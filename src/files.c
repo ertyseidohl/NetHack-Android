@@ -67,7 +67,7 @@ const
 #endif
 #endif
 
-#if defined(UNIX) && defined(SELECTSAVED)
+#if defined(UNIX) && defined(SELECTSAVED) || defined(ANDROID)
 #include <sys/types.h>
 #include <dirent.h>
 #endif
@@ -740,9 +740,11 @@ clearlocks(void)
 #endif
 #ifndef NO_SIGNAL
     (void) signal(SIGINT, SIG_IGN);
+#ifndef ANDROID
 #if defined(UNIX) || defined(VMS)
     sethanguphandler((void (*)(int)) SIG_IGN);
-#endif
+#endif /* UNIX / VMS */
+#endif /* ANDROID */
 #endif /* NO_SIGNAL */
     /* can't access maxledgerno() before dungeons are created -dlc */
     for (x = (svn.n_dgns ? maxledgerno() : 0); x >= 0; x--)
@@ -922,7 +924,7 @@ commit_bonesfile(d_level *lev)
     tempname = set_bonestemp_name();
     tempname = fqname(tempname, BONESPREFIX, 1);
 
-#if (defined(SYSV) && !defined(SVR4)) || defined(GENIX)
+#if (defined(SYSV) && !defined(SVR4) && !defined(ANDROID)) || defined(GENIX)
     /* old SYSVs don't have rename.  Some SVR3's may, but since they
      * also have link/unlink, it doesn't matter. :-)
      */
@@ -1389,6 +1391,52 @@ plname_from_file(
     nh_compress(gs.SAVEF);
     return result; /* file's plname[]+playmode value */
 }
+
+#ifdef ANDROID
+int
+filter_running(const struct dirent *entry)
+{
+    return *entry->d_name && entry->d_name[strlen(entry->d_name) - 1] == '0';
+}
+
+
+char *
+plname_from_running(const char *filename)
+{
+    int fd;
+    int hpid, savelev, pltmpsiz;
+    struct version_info version_data;
+    char savename[SAVESIZE], indicator, file_cscount;
+    char cscbuf_tmp[256];
+    char tmpplbuf[PL_NSIZ_PLUS];
+    char *result = (char *) 0;
+
+    fd = open(filename, O_RDONLY | O_BINARY, 0);
+    if (fd < 0)
+        return (char *) 0;
+
+    if (read(fd, (genericptr_t) &hpid, sizeof hpid) == sizeof hpid
+        && read(fd, (genericptr_t) &savelev, sizeof savelev) == sizeof savelev
+        && read(fd, (genericptr_t) savename, sizeof savename) == sizeof savename
+        && read(fd, (genericptr_t) &indicator, sizeof indicator) == sizeof indicator
+        && read(fd, (genericptr_t) &file_cscount, sizeof file_cscount) == sizeof file_cscount
+        && (file_cscount <= get_critical_size_count()
+            && read(fd, (genericptr_t) cscbuf_tmp, file_cscount) == file_cscount)
+        && read(fd, (genericptr_t) &version_data, sizeof version_data) == sizeof version_data
+        && read(fd, (genericptr_t) &pltmpsiz, sizeof pltmpsiz) == sizeof pltmpsiz
+        && (pltmpsiz > 0 && pltmpsiz <= PL_NSIZ_PLUS)
+        && read(fd, (genericptr_t) tmpplbuf, pltmpsiz) == pltmpsiz) {
+
+        result = memset((genericptr_t) alloc((unsigned) PL_NSIZ_PLUS), '\0', (unsigned) PL_NSIZ_PLUS);
+        (void) strncpy(result, tmpplbuf, pltmpsiz);
+        result[PL_NSIZ_PLUS - 1] = '\0';
+    }
+
+    (void) close(fd);
+    return result;
+}
+#endif /* ANDROID */
+
 #endif /* defined(SELECTSAVED) */
 
 #define SUPPRESS_WAITSYNCH_PERFILE TRUE
@@ -1478,7 +1526,7 @@ get_saved_games(void)
             wait_synch();
     }
 #endif /* WIN32 */
-#ifdef UNIX
+#if defined(UNIX) && !defined(ANDROID)
     /* posixly correct version */
     int myuid = getuid();
     DIR *dir;
@@ -1517,7 +1565,44 @@ get_saved_games(void)
             closedir(dir);
         }
     }
-#endif /* UNIX */
+#endif /* UNIX && !ANDROID*/
+#ifdef ANDROID
+    struct dirent **namelist = NULL, **namelist2 = NULL;
+    int n1, n2, i;
+
+    n1 = scandir("save", &namelist, NULL, alphasort);
+    n2 = scandir(".", &namelist2, filter_running, alphasort);
+
+    if (n1 < 0) n1 = 0;
+    if (n2 < 0) n2 = 0;
+
+    if (n1 + n2 > 0) {
+        result = (char **) alloc((n1 + n2 + 1) * sizeof(char *));
+        (void) memset((genericptr_t) result, 0, (n1 + n2 + 1) * sizeof(char *));
+
+        for (i = 0; i < n1; i++) {
+            char filename[BUFSZ];
+            char *r;
+
+            Sprintf(filename, "save/%s", namelist[i]->d_name);
+            r = plname_from_file(filename, ALLOW_WAITSYNCH_PERFILE);
+            if (r)
+                result[j++] = r;
+            free(namelist[i]);
+        }
+        if (namelist) free(namelist);
+
+        for (i = 0; i < n2; i++) {
+            char *r;
+
+            r = plname_from_running(namelist2[i]->d_name);
+            if (r)
+                result[j++] = r;
+            free(namelist2[i]);
+        }
+        if (namelist2) free(namelist2);
+    }
+#endif /* ANDROID */
 #ifdef VMS
     Strcpy(svp.plname, "*");
     set_savefile_name(FALSE);
@@ -2500,7 +2585,7 @@ fopen_wizkit_file(void)
 #endif
     }
 
-#if defined(MICRO) || defined(MACOS9) || defined(__BEOS__) || defined(WIN32)
+#if defined(MICRO) || defined(MACOS9) || defined(__BEOS__) || defined(WIN32) || defined(ANDROID)
     if ((fp = fopen(fqname(gw.wizkit, CONFIGPREFIX, 0), "r")) != (FILE *) 0)
         return fp;
 #else
@@ -3075,6 +3160,15 @@ recover_savefile(void)
         delete_savefile();
         return FALSE;
     }
+
+#ifdef ANDROID
+    /* if the new savefile isn't compressed
+     * it will be overwritten when the old
+     * savefile is restored in restore_saved_game()
+     */
+    nh_compress(fqname(gs.SAVEF, SAVEPREFIX, 0));
+#endif
+
     /* we don't clear program_state.in_self_recover here, we
        leave it as a flag to reload the structlevel savefile
        in the caller. The caller should then clear it. */
